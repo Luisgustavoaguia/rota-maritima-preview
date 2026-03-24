@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Rota Marítima Segura — Preview</title>
+<script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#030d1e}
+  input[type=date]::-webkit-calendar-picker-indicator{filter:invert(1);opacity:0.6}
+  select option{background:#0a1e3a;color:white}
+  ::-webkit-scrollbar{width:6px}::-webkit-scrollbar-track{background:rgba(255,255,255,0.04)}::-webkit-scrollbar-thumb{background:rgba(125,211,252,0.3);border-radius:3px}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const{useState}=React;
+
+/* ── ICONS (inline SVG) ───────────────────────────────────────────────────── */
+const Icon=({d,size=16,color='currentColor',strokeWidth=2,fill='none'})=>(
+  <svg width={size} height={size} viewBox="0 0 24 24" fill={fill} stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" style={{display:'inline-block',verticalAlign:'middle',flexShrink:0}}>
+    {Array.isArray(d)?d.map((p,i)=><path key={i} d={p}/>):<path d={d}/>}
+  </svg>
+);
+const Anchor=({size=16,color='currentColor'})=><Icon size={size} color={color} d={["M12 2a3 3 0 1 0 0 6 3 3 0 0 0 0-6z","M12 8v14","M4.9 15.4C3 14 2 12 2 10h20c0 2-1 4-2.9 5.4","M4.9 15.4C6.5 18 9 20 12 22c3-2 5.5-4 7.1-6.6"]} strokeWidth={1.8}/>;
+const BookOpen=({size=16,color='currentColor'})=><Icon size={size} color={color} d={["M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z","M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"]}/>;
+const Target=({size=16,color='currentColor'})=><Icon size={size} color={color} d={["M22 12A10 10 0 1 1 12 2","M22 12a10 10 0 0 1-10 10","M12 12m-3 0a3 3 0 1 0 6 0 3 3 0 0 0-6 0","M22 12h-4"]}/>;
+const TrendingUp=({size=16,color='currentColor'})=><Icon size={size} color={color} d="M22 7l-8.5 8.5-5-5L1 18"/>;
+const Download=({size=16,color='currentColor'})=><Icon size={size} color={color} d={["M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4","M7 10l5 5 5-5","M12 15V3"]}/>;
+const AlertCircle=({size=16,color='currentColor'})=><Icon size={size} color={color} d={["M12 2a10 10 0 1 0 0 20A10 10 0 0 0 12 2z","M12 8v4","M12 16h.01"]}/>;
+const Zap=({size=16,color='currentColor'})=><Icon size={size} color={color} fill={color} d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>;
+const CheckCircle=({size=16,color='currentColor'})=><Icon size={size} color={color} d={["M22 11.08V12a10 10 0 1 1-5.93-9.14","M22 4 12 14.01l-3-3"]}/>;
+const Clock=({size=16,color='currentColor'})=><Icon size={size} color={color} d={["M12 2a10 10 0 1 0 0 20A10 10 0 0 0 12 2z","M12 6v6l4 2"]}/>;
+const Ship=({size=16,color='currentColor'})=><Icon size={size} color={color} d={["M2 21c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1 .6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1","M19.38 20A11.6 11.6 0 0 0 21 14l-9-4-9 4c0 2.9.94 5.34 2.81 7.76","M19 13V7a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v6","M12 10v4","M12 2v3"]}/>;
+const Award=({size=16,color='currentColor'})=><Icon size={size} color={color} d={["M12 15a7 7 0 1 0 0-14 7 7 0 0 0 0 14z","M8.21 13.89 7 23l5-3 5 3-1.21-9.12"]}/>;
+const ChevronLeft=({size=16,color='currentColor'})=><Icon size={size} color={color} d="M15 18l-6-6 6-6"/>;
+
+/* ── OCEAN CSS ────────────────────────────────────────────────────────────── */
+const OCEAN_CSS=`
+@keyframes waveSlide{0%{transform:translateX(0)}100%{transform:translateX(-50%)}}
+@keyframes waveSlideRev{0%{transform:translateX(-50%)}100%{transform:translateX(0)}}
+@keyframes waveSlide3{0%{transform:translateX(0)}100%{transform:translateX(-50%)}}
+@keyframes waveSlide4{0%{transform:translateX(-15%)}100%{transform:translateX(-65%)}}
+@keyframes starTwinkle{0%,100%{opacity:.8;transform:scale(1)}50%{opacity:.1;transform:scale(.5)}}
+@keyframes moonGlow{0%,100%{opacity:.72}55%{opacity:.95}}
+@keyframes fadeIn{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+@keyframes roseGlow{0%,100%{filter:drop-shadow(0 0 5px rgba(180,210,255,.25))}50%{filter:drop-shadow(0 0 14px rgba(180,210,255,.45))}}
+`;
+
+/* ── STARS & COMPASS ──────────────────────────────────────────────────────── */
+const STARS=[
+  {x:3,y:8,s:.7,d:2.2},{x:8,y:3,s:1.1,d:3.5},{x:14,y:14,s:.55,d:1.9},
+  {x:21,y:6,s:.9,d:2.8},{x:28,y:17,s:.65,d:4.2},{x:35,y:9,s:1,d:2.4},
+  {x:42,y:4,s:.8,d:3.9},{x:49,y:13,s:.6,d:1.6},{x:57,y:7,s:1.15,d:3.0},
+  {x:63,y:18,s:.7,d:4.6},{x:71,y:5,s:.85,d:3.2},{x:78,y:11,s:.5,d:2.1},
+  {x:85,y:15,s:1.1,d:3.8},{x:92,y:6,s:.75,d:2.7},{x:11,y:22,s:.5,d:4.4},
+  {x:25,y:24,s:.6,d:2.0},{x:50,y:20,s:.9,d:3.6},{x:66,y:21,s:.65,d:2.9},
+  {x:80,y:19,s:1,d:4.1},{x:97,y:16,s:.55,d:2.5},
+];
+
+function CompassRose(){
+  return(
+    <svg viewBox="0 0 100 100" width="52" height="52" style={{animation:'roseGlow 4s ease-in-out infinite'}}>
+      <circle cx="50" cy="50" r="46" fill="none" stroke="rgba(160,195,235,.22)" strokeWidth=".8" strokeDasharray="2.5 3"/>
+      <circle cx="50" cy="50" r="38" fill="none" stroke="rgba(160,195,235,.14)" strokeWidth=".6"/>
+      {/* N */}
+      <polygon points="50,8 53.5,46 50,50 46.5,46" fill="rgba(215,232,255,.95)"/>
+      {/* S */}
+      <polygon points="50,92 53.5,54 50,50 46.5,54" fill="rgba(140,175,215,.52)"/>
+      {/* E */}
+      <polygon points="92,50 54,53.5 50,50 54,46.5" fill="rgba(140,175,215,.52)"/>
+      {/* W */}
+      <polygon points="8,50 46,53.5 50,50 46,46.5" fill="rgba(140,175,215,.52)"/>
+      {/* NE */}
+      <polygon points="76,24 55.5,46.5 50,50 53.5,44" fill="rgba(175,205,240,.42)"/>
+      {/* NW */}
+      <polygon points="24,24 46.5,46.5 50,50 44,53.5" fill="rgba(175,205,240,.42)"/>
+      {/* SE */}
+      <polygon points="76,76 53.5,56 50,50 56,53.5" fill="rgba(130,165,205,.32)"/>
+      {/* SW */}
+      <polygon points="24,76 46.5,53.5 50,50 44,56.5" fill="rgba(130,165,205,.32)"/>
+      <circle cx="50" cy="50" r="5" fill="none" stroke="rgba(190,215,250,.45)" strokeWidth=".7"/>
+      <circle cx="50" cy="50" r="2.2" fill="rgba(210,230,255,.9)"/>
+      <text x="50" y="5.8" textAnchor="middle" fill="rgba(215,235,255,.9)" fontSize="5.2" fontWeight="700">N</text>
+    </svg>
+  );
+}
+
+/* ── OCEAN WAVES (shared helper) ─────────────────────────────────────────── */
+function OceanWaves(){
+  return(<>
+    <div style={{position:'absolute',bottom:0,left:0,width:'200%',height:115,overflow:'hidden',zIndex:1}}>
+      <div style={{display:'flex',width:'100%',height:'100%',animation:'waveSlide4 24s linear infinite'}}>
+        {[0,1].map(n=><svg key={n} style={{flex:'0 0 50%'}} viewBox="0 0 1440 115" preserveAspectRatio="none">
+          <path d="M0,68 C200,48 400,86 640,66 C880,46 1100,82 1300,65 C1380,59 1420,68 1440,66 L1440,115 L0,115 Z" fill="#03121f"/>
+        </svg>)}
+      </div>
+    </div>
+    <div style={{position:'absolute',bottom:0,left:0,width:'200%',height:88,overflow:'hidden',zIndex:2}}>
+      <div style={{display:'flex',width:'100%',height:'100%',animation:'waveSlide3 17s linear infinite'}}>
+        {[0,1].map(n=><svg key={n} style={{flex:'0 0 50%'}} viewBox="0 0 1440 88" preserveAspectRatio="none">
+          <path d="M0,44 C280,18 560,68 840,42 C1080,20 1280,60 1440,42 L1440,88 L0,88 Z" fill="#051829"/>
+        </svg>)}
+      </div>
+    </div>
+    <div style={{position:'absolute',bottom:0,left:0,width:'200%',height:64,overflow:'hidden',zIndex:3}}>
+      <div style={{display:'flex',width:'100%',height:'100%',animation:'waveSlideRev 11s linear infinite'}}>
+        {[0,1].map(n=><svg key={n} style={{flex:'0 0 50%'}} viewBox="0 0 1440 64" preserveAspectRatio="none">
+          <path d="M0,32 C240,8 480,54 720,32 C960,10 1200,50 1440,32 L1440,64 L0,64 Z" fill="#071e36"/>
+          <path d="M0,32 C240,8 480,54 720,32 C960,10 1200,50 1440,32" fill="none" stroke="rgba(200,222,255,.14)" strokeWidth="1.4"/>
+        </svg>)}
+      </div>
+    </div>
+    <div style={{position:'absolute',bottom:0,left:0,width:'200%',height:44,overflow:'hidden',zIndex:4}}>
+      <div style={{display:'flex',width:'100%',height:'100%',animation:'waveSlide 7.5s linear infinite'}}>
+        {[0,1].map(n=><svg key={n} style={{flex:'0 0 50%'}} viewBox="0 0 1440 44" preserveAspectRatio="none">
+          <path d="M0,22 C180,4 360,40 540,22 C720,4 900,38 1080,22 C1260,6 1380,32 1440,22 L1440,44 L0,44 Z" fill="#0a2540"/>
+          <path d="M0,22 C180,4 360,40 540,22 C720,4 900,38 1080,22 C1260,6 1380,32 1440,22" fill="none" stroke="rgba(210,230,255,.2)" strokeWidth="1.1"/>
+        </svg>)}
+      </div>
+    </div>
+  </>);
+}
+
+/* ── OCEAN HERO (shared) ──────────────────────────────────────────────────── */
+function OceanHero({badge,subtitle}){
+  return(
+    <div style={{position:'relative',background:'linear-gradient(180deg,#010507 0%,#01080e 12%,#010c16 26%,#02111f 42%,#04182e 60%,#061e3a 78%,#082448 100%)',paddingBottom:88,overflow:'hidden',minHeight:340}}>
+      <style>{OCEAN_CSS}</style>
+
+      {/* Stars */}
+      {STARS.map((s,i)=>(
+        <div key={i} style={{position:'absolute',left:`${s.x}%`,top:`${s.y}%`,width:s.s*2.8,height:s.s*2.8,borderRadius:'50%',background:'#fff',animation:`starTwinkle ${s.d}s ease-in-out infinite`,animationDelay:`${(i*.37)%3.2}s`,pointerEvents:'none',zIndex:1}}/>
+      ))}
+
+      {/* Moon */}
+      <div style={{position:'absolute',top:'11%',left:'70%',width:26,height:26,borderRadius:'50%',background:'radial-gradient(circle at 38% 38%,rgba(245,250,255,.95),rgba(210,228,255,.75) 50%,rgba(170,205,255,.06))',boxShadow:'0 0 28px 10px rgba(200,220,255,.07),0 0 55px 22px rgba(180,210,255,.03)',animation:'moonGlow 5.5s ease-in-out infinite',zIndex:2,pointerEvents:'none'}}/>
+
+      {/* Moonlight path on water */}
+      <div style={{position:'absolute',top:'11%',left:'calc(70% + 13px)',width:2,bottom:0,background:'linear-gradient(180deg,rgba(215,232,255,.1) 0%,rgba(185,212,255,.04) 50%,transparent 100%)',filter:'blur(6px)',zIndex:2,pointerEvents:'none'}}/>
+      <div style={{position:'absolute',top:'28%',left:'55%',right:'15%',bottom:0,background:'radial-gradient(ellipse 60px 160px at 60% 0%,rgba(200,222,255,.04) 0%,transparent 65%)',zIndex:2,pointerEvents:'none'}}/>
+
+      {/* Horizon line */}
+      <div style={{position:'absolute',top:'40%',left:0,right:0,height:'1px',background:'linear-gradient(90deg,transparent 0%,rgba(100,155,215,.12) 15%,rgba(155,198,248,.2) 50%,rgba(100,155,215,.12) 85%,transparent 100%)',zIndex:2,pointerEvents:'none'}}/>
+
+      {/* Text */}
+      <div style={{position:'relative',zIndex:10,textAlign:'center',padding:'48px 20px 28px'}}>
+        <div style={{marginBottom:18,display:'flex',justifyContent:'center'}}>
+          <div style={{padding:'12px',borderRadius:'50%',background:'rgba(5,20,42,.65)',backdropFilter:'blur(10px)',border:'1px solid rgba(130,175,225,.18)',lineHeight:0}}>
+            <CompassRose/>
+          </div>
+        </div>
+        <div style={{display:'inline-block',background:'rgba(255,255,255,.03)',backdropFilter:'blur(6px)',border:'1px solid rgba(130,175,225,.16)',borderRadius:3,padding:'4px 14px',color:'rgba(155,195,238,.88)',fontSize:10,fontWeight:600,letterSpacing:'3px',textTransform:'uppercase',marginBottom:14}}>{badge}</div>
+        <h1 style={{fontSize:'clamp(26px,5vw,44px)',fontWeight:700,color:'rgba(225,238,255,.95)',marginBottom:10,letterSpacing:'-.3px',lineHeight:1.2}}>Cronograma de Estudos</h1>
+        <p style={{color:'rgba(195,220,255,.92)',fontSize:16,maxWidth:520,margin:'0 auto',lineHeight:1.65}}>{subtitle}</p>
+      </div>
+
+      <OceanWaves/>
+    </div>
+  );
+}
+
+/* ── HELPERS ──────────────────────────────────────────────────────────────── */
+function getTipoColor(t){return{teoria:'#3b82f6',pratica:'#10b981',simulado:'#8b5cf6',revisao:'#f59e0b',descanso:'#06b6d4'}[t]||'#6b7280'}
+function getTipoIcon(t){return{teoria:<BookOpen size={14}/>,pratica:<Target size={14}/>,simulado:<Zap size={14}/>,revisao:<TrendingUp size={14}/>,descanso:<CheckCircle size={14}/>}[t]||<Clock size={14}/>}
+const AREA_BADGE={PT:{bg:'rgba(59,130,246,.25)',color:'#93c5fd',label:'Português'},MAT:{bg:'rgba(16,185,129,.25)',color:'#6ee7b7',label:'Matemática'}};
+
+/* ── CRONOGRAMA ENGINE (shared) ───────────────────────────────────────────── */
+function buildCronograma(MATERIAS,horasDia,dataProva,nivel){
+  const diff=new Date(dataProva)-new Date();
+  const dias=Math.max(0,Math.ceil(diff/86400000));
+  if(!dias)return null;
+  const total=dias*horasDia;
+  const semanas=Math.ceil(dias/7);
+  const cronogramaSemanal=[];
+  const diasNome=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
+  const ordenadas=Object.keys(MATERIAS).sort((a,b)=>MATERIAS[b].peso-MATERIAS[a].peso);
+  for(let s=1;s<=semanas;s++){
+    const qtdDias=Math.min(7,dias-(s-1)*7);
+    const semDias=[];
+    for(let d=1;d<=qtdDias;d++){
+      const atividades=[];
+      if(d===6){atividades.push({tipo:'simulado',materia:'Simulado Completo',area:'',horas:horasDia,descricao:'Prova completa nas condições reais do concurso'});}
+      else if(d===7){
+        atividades.push({tipo:'revisao',materia:'Revisão Geral',area:'',horas:Math.min(2,horasDia),descricao:'Revisar erros do simulado e pontos fracos'});
+        if(horasDia>2)atividades.push({tipo:'descanso',materia:'Descanso Ativo',area:'',horas:horasDia-2,descricao:'Leitura leve e relaxamento'});
+      }else{
+        const idx=((s-1)*5+d-1)%ordenadas.length;
+        const key=ordenadas[idx];
+        const mat=MATERIAS[key];
+        const hTeo=Math.min(horasDia*.4,2);
+        const hPra=Math.min(horasDia*.5,2.5);
+        const hRev=Math.max(0,horasDia-hTeo-hPra);
+        atividades.push({tipo:'teoria',materia:mat.nome,area:mat.area,horas:hTeo,descricao:'Teoria: '+mat.topicos.slice(0,3).join(', ')+(mat.topicos.length>3?' e mais...':'')});
+        atividades.push({tipo:'pratica',materia:mat.nome,area:mat.area,horas:hPra,descricao:'15–25 exercícios práticos'});
+        if(hRev>0)atividades.push({tipo:'revisao',materia:'Fixação',area:mat.area,horas:hRev,descricao:'Revisar erros e fixar conteúdo'});
+      }
+      semDias.push({dia:d,diaSemana:diasNome[d%7],atividades});
+    }
+    cronogramaSemanal.push({semana:s,dias:semDias,foco:s<=semanas/2?'Aprendizado Intensivo':'Revisão e Prática'});
+  }
+  if(dias>=7){
+    const ult=cronogramaSemanal[cronogramaSemanal.length-1];
+    ult.foco='🔥 SEMANA FINAL — REVISÃO INTENSIVA';
+  }
+  return{semanas:cronogramaSemanal,diasRestantes:dias,horasTotais:total,dataProva};
+}
+
+/* ── CRONOGRAMA UI (shared) ───────────────────────────────────────────────── */
+function CronogramaUI({MATERIAS,badge,subtitle,nomeCert,nomeArq,dicas}){
+  const[horasDia,setHorasDia]=useState(3);
+  const[dataProva,setDataProva]=useState('');
+  const[nivel,setNivel]=useState('intermediario');
+  const[cronograma,setCronograma]=useState(null);
+  const calcularDias=()=>{if(!dataProva)return 0;return Math.max(0,Math.ceil((new Date(dataProva)-new Date())/86400000));};
+  const dias=calcularDias();
+  const card={background:'rgba(255,255,255,.06)',backdropFilter:'blur(12px)',border:'1px solid rgba(255,255,255,.12)',borderRadius:16,padding:24};
+
+  const gerar=()=>{
+    if(!dias){alert('Selecione uma data de prova válida.');return;}
+    if(dias<7)alert('⚠️ Menos de 7 dias — cronograma intensivo gerado.');
+    setCronograma(buildCronograma(MATERIAS,horasDia,dataProva,nivel));
+  };
+
+  const baixar=()=>{
+    if(!cronograma)return;
+    let txt=`CRONOGRAMA — ${nomeCert}\nData da Prova: ${new Date(cronograma.dataProva).toLocaleDateString('pt-BR')}\nHoras/dia: ${horasDia}h | Nível: ${nivel} | Total: ${cronograma.horasTotais}h\n\n`;
+    cronograma.semanas.forEach(s=>{
+      txt+=`\nSEMANA ${s.semana} — ${s.foco}\n${'─'.repeat(40)}\n`;
+      s.dias.forEach(d=>{txt+=`\n${d.diaSemana.toUpperCase()}\n`;d.atividades.forEach(a=>{txt+=`  ${a.horas}h — ${a.materia}\n  ${a.descricao}\n`;});});
+    });
+    txt+=`\n⚓ Boa sorte!`;
+    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'text/plain'}));a.download=nomeArq;a.click();
+  };
+
+  return(
+    <div style={{minHeight:'100vh',background:'linear-gradient(180deg,#030d1e 0%,#071629 40%,#0a1e3a 100%)'}}>
+      <OceanHero badge={badge} subtitle={subtitle}/>
+      <div style={{maxWidth:1200,margin:'0 auto',padding:'32px 16px 120px'}}>
+
+        {!cronograma&&(<>
+          <div style={{...card,marginBottom:24}}>
+            <h2 style={{color:'white',fontSize:22,fontWeight:700,marginBottom:24,display:'flex',alignItems:'center',gap:10}}>
+              <Target size={22} color="#7dd3fc"/> Configure seu Plano de Estudos
+            </h2>
+            <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(200px,1fr))',gap:20,marginBottom:24}}>
+              <div>
+                <label style={{color:'white',fontWeight:600,display:'block',marginBottom:8}}>📅 Data da Prova</label>
+                <input type="date" value={dataProva} onChange={e=>setDataProva(e.target.value)}
+                  style={{width:'100%',padding:'12px 16px',background:'rgba(255,255,255,.1)',border:'1px solid rgba(255,255,255,.2)',borderRadius:10,color:'white',fontSize:15}}/>
+              </div>
+              <div>
+                <label style={{color:'white',fontWeight:600,display:'block',marginBottom:8}}>⏰ Horas por Dia</label>
+                <input type="number" min="1" max="12" value={horasDia} onChange={e=>setHorasDia(parseInt(e.target.value)||1)}
+                  style={{width:'100%',padding:'12px 16px',background:'rgba(255,255,255,.1)',border:'1px solid rgba(255,255,255,.2)',borderRadius:10,color:'white',fontSize:18,fontWeight:700}}/>
+                <p style={{color:'#93c5fd',fontSize:12,marginTop:6}}>Recomendado: 2–5h/dia</p>
+              </div>
+              <div>
+                <label style={{color:'white',fontWeight:600,display:'block',marginBottom:8}}>📊 Seu Nível Atual</label>
+                <select value={nivel} onChange={e=>setNivel(e.target.value)}
+                  style={{width:'100%',padding:'12px 16px',background:'rgba(10,30,60,.95)',border:'1px solid rgba(255,255,255,.2)',borderRadius:10,color:'white',fontSize:15}}>
+                  <option value="iniciante">🔰 Iniciante</option>
+                  <option value="intermediario">⚡ Intermediário</option>
+                  <option value="avancado">🚀 Avançado</option>
+                </select>
+              </div>
+            </div>
+            {dataProva&&<div style={{background:'rgba(125,211,252,.1)',border:'1px solid rgba(125,211,252,.25)',borderRadius:12,padding:'14px 20px',marginBottom:20,textAlign:'center',color:'#93c5fd'}}>
+              <strong>{dias}</strong> dias até a prova &nbsp;•&nbsp; <strong>{dias*horasDia}h</strong> totais de estudo
+            </div>}
+            <button onClick={gerar} style={{width:'100%',padding:'16px',borderRadius:12,border:'none',cursor:'pointer',fontSize:18,fontWeight:700,color:'white',background:'linear-gradient(135deg,#1d4ed8,#0891b2)',display:'flex',alignItems:'center',justifyContent:'center',gap:10,boxShadow:'0 4px 20px rgba(29,78,216,.4)'}}>
+              <Zap size={22} color="white"/> GERAR CRONOGRAMA PERSONALIZADO
+            </button>
+          </div>
+
+          <div style={card}>
+            <h3 style={{color:'white',fontSize:18,fontWeight:700,marginBottom:20,display:'flex',alignItems:'center',gap:10}}>
+              <BookOpen size={20} color="#7dd3fc"/> Conteúdo Programático Oficial
+            </h3>
+            <div style={{display:'flex',gap:12,marginBottom:20,flexWrap:'wrap'}}>
+              {Object.values(AREA_BADGE).map(b=><span key={b.label} style={{background:b.bg,color:b.color,border:`1px solid ${b.color}40`,borderRadius:20,padding:'4px 14px',fontSize:13,fontWeight:700}}>{b.label}</span>)}
+            </div>
+            <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(280px,1fr))',gap:12}}>
+              {Object.values(MATERIAS).map((m,i)=>{
+                const ab=AREA_BADGE[m.area];
+                const dc=m.dificuldade==='alta'?'#ef4444':m.dificuldade==='media'?'#f59e0b':'#10b981';
+                return(<div key={i} style={{background:'rgba(255,255,255,.04)',border:'1px solid rgba(255,255,255,.08)',borderRadius:12,padding:'14px 16px'}}>
+                  <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start',marginBottom:8,gap:8}}>
+                    <div style={{display:'flex',alignItems:'center',gap:8,flexWrap:'wrap'}}>
+                      <span style={{background:ab.bg,color:ab.color,borderRadius:6,padding:'2px 8px',fontSize:11,fontWeight:700}}>{m.area}</span>
+                      <span style={{color:'white',fontWeight:600,fontSize:14}}>{m.nome}</span>
+                    </div>
+                    <span style={{background:dc,color:'white',borderRadius:20,padding:'2px 10px',fontSize:11,fontWeight:700,whiteSpace:'nowrap',flexShrink:0}}>{m.peso}%</span>
+                  </div>
+                  <p style={{color:'#94a3b8',fontSize:12}}>{m.topicos.join(' • ')}</p>
+                </div>);
+              })}
+            </div>
+          </div>
+        </>)}
+
+        {cronograma&&(<>
+          <div style={{...card,marginBottom:24}}>
+            <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',flexWrap:'wrap',gap:16,marginBottom:20}}>
+              <h2 style={{color:'white',fontSize:22,fontWeight:700,display:'flex',alignItems:'center',gap:10,margin:0}}>
+                <CheckCircle size={22} color="#4ade80"/> Cronograma Pronto!
+              </h2>
+              <button onClick={baixar} style={{padding:'10px 20px',background:'#059669',border:'none',borderRadius:10,color:'white',fontWeight:700,cursor:'pointer',display:'flex',alignItems:'center',gap:8}}>
+                <Download size={18} color="white"/> Baixar TXT
+              </button>
+            </div>
+            <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(150px,1fr))',gap:14}}>
+              {[{label:'Data da Prova',val:new Date(cronograma.dataProva).toLocaleDateString('pt-BR'),color:'#3b82f6'},{label:'Dias Restantes',val:`${cronograma.diasRestantes}d`,color:'#8b5cf6'},{label:'Horas/Dia',val:`${horasDia}h`,color:'#10b981'},{label:'Total de Horas',val:`${cronograma.horasTotais}h`,color:'#f59e0b'}].map(s=>(
+                <div key={s.label} style={{background:`${s.color}22`,border:`1px solid ${s.color}44`,borderRadius:12,padding:'14px 16px'}}>
+                  <div style={{color:`${s.color}cc`,fontSize:12,marginBottom:6}}>{s.label}</div>
+                  <div style={{color:'white',fontSize:20,fontWeight:800}}>{s.val}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div style={{display:'flex',flexDirection:'column',gap:20}}>
+            {cronograma.semanas.map((sem,si)=>(
+              <div key={si} style={card}>
+                <h3 style={{color:'white',fontSize:20,fontWeight:700,marginBottom:4}}>Semana {sem.semana}</h3>
+                <p style={{color:'#7dd3fc',fontWeight:600,marginBottom:20}}>{sem.foco}</p>
+                <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(140px,1fr))',gap:12}}>
+                  {sem.dias.map((dia,di)=>(
+                    <div key={di} style={{background:'rgba(255,255,255,.04)',border:'1px solid rgba(255,255,255,.08)',borderRadius:12,padding:14}}>
+                      <div style={{textAlign:'center',marginBottom:12}}>
+                        <div style={{color:'#7dd3fc',fontWeight:700,fontSize:13}}>{dia.diaSemana}</div>
+                        <div style={{color:'#64748b',fontSize:11}}>Dia {si*7+dia.dia}</div>
+                      </div>
+                      {dia.atividades.map((a,ai)=>{
+                        const ab=a.area?AREA_BADGE[a.area]:null;
+                        return(<div key={ai} style={{background:'rgba(255,255,255,.04)',borderRadius:10,padding:10,marginBottom:8}}>
+                          <div style={{display:'flex',alignItems:'center',gap:6,marginBottom:6}}>
+                            <span style={{color:getTipoColor(a.tipo)}}>{getTipoIcon(a.tipo)}</span>
+                            <span style={{color:'white',fontSize:11,fontWeight:700}}>{a.horas}h</span>
+                            {ab&&<span style={{background:ab.bg,color:ab.color,borderRadius:4,padding:'1px 6px',fontSize:10,fontWeight:700}}>{a.area}</span>}
+                          </div>
+                          <div style={{color:'white',fontSize:12,fontWeight:600,marginBottom:4}}>{a.materia}</div>
+                          <div style={{color:'#94a3b8',fontSize:11}}>{a.descricao}</div>
+                        </div>);
+                      })}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div style={{...card,background:'rgba(245,158,11,.08)',border:'1px solid rgba(245,158,11,.25)',marginTop:24}}>
+            <h3 style={{color:'white',fontSize:18,fontWeight:700,marginBottom:16,display:'flex',alignItems:'center',gap:10}}>
+              <AlertCircle size={20} color="#fbbf24"/> Dicas para Máximo Aproveitamento
+            </h3>
+            <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(240px,1fr))',gap:16}}>
+              {dicas.map(([icon,title,desc])=>(
+                <div key={title} style={{display:'flex',gap:12}}>
+                  <span style={{fontSize:22}}>{icon}</span>
+                  <div><strong style={{color:'white'}}>{title}:</strong><span style={{color:'#d1d5db'}}> {desc}</span></div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <button onClick={()=>setCronograma(null)} style={{marginTop:20,width:'100%',padding:'14px',background:'rgba(255,255,255,.06)',border:'1px solid rgba(255,255,255,.12)',borderRadius:12,color:'white',fontWeight:600,cursor:'pointer',fontSize:15}}>
+            ← Voltar e Gerar Novo Cronograma
+          </button>
+        </>)}
+      </div>
+    </div>
+  );
+}
+
+/* ── MATÉRIAS CFAQ ────────────────────────────────────────────────────────── */
+const MATERIAS_CFAQ={
+  interpretacao:{nome:'Interpretação de Texto',area:'PT',peso:12,dificuldade:'alta',topicos:['Coesão e coerência no texto','Significação das palavras','Sinônimos e antônimos','Parônimos','Significado de expressões e estruturas frasais']},
+  substantivos:{nome:'Substantivos',area:'PT',peso:2,dificuldade:'media',topicos:['Classificação','Formação','Flexão']},
+  adjetivos:{nome:'Adjetivos',area:'PT',peso:1,dificuldade:'media',topicos:['Formação','Adjetivos pátrios','Locução adjetiva']},
+  verbos:{nome:'Verbos',area:'PT',peso:4,dificuldade:'alta',topicos:['Modo Indicativo','Modo Subjuntivo','Modo Imperativo']},
+  pronomes:{nome:'Pronomes',area:'PT',peso:3,dificuldade:'media',topicos:['Pessoal','Possessivo','Demonstrativo','Indefinido','Interrogativo']},
+  adv_art_num:{nome:'Advérbios, Artigos e Numerais',area:'PT',peso:2,dificuldade:'baixa',topicos:['Advérbios e locuções adverbiais','Artigos definidos e indefinidos','Numerais cardinais, ordinais, multiplicativos e fracionários']},
+  prep_conj_int:{nome:'Preposições, Conjunções e Interjeições',area:'PT',peso:2,dificuldade:'baixa',topicos:['Preposições','Conjunções','Interjeições']},
+  pontuacao:{nome:'Pontuação',area:'PT',peso:4,dificuldade:'media',topicos:['Emprego dos sinais de pontuação','Vírgula','Ponto e vírgula','Dois-pontos','Demais sinais']},
+  ortografia:{nome:'Ortografia e Acentuação',area:'PT',peso:4,dificuldade:'media',topicos:['Representação ortográfica das palavras','Oxítonas','Paroxítonas','Proparoxítonas']},
+  concordancia:{nome:'Concordância Nominal e Verbal',area:'PT',peso:5,dificuldade:'alta',topicos:['Concordância nominal','Concordância verbal']},
+  termos_essenciais:{nome:'Termos Essenciais da Oração',area:'PT',peso:2,dificuldade:'media',topicos:['Sujeito','Predicado']},
+  termos_integrantes:{nome:'Termos Integrantes da Oração',area:'PT',peso:2,dificuldade:'alta',topicos:['Objeto direto','Objeto indireto','Complemento nominal']},
+  termos_acessorios:{nome:'Termos Acessórios da Oração',area:'PT',peso:2,dificuldade:'alta',topicos:['Adjunto adnominal','Adjunto adverbial','Aposto']},
+  conjuntos:{nome:'Conjuntos',area:'MAT',peso:3,dificuldade:'media',topicos:['Relação de pertinência','Subconjuntos','União e interseção','Operações com conjuntos']},
+  temperatura:{nome:'Escalas de Temperatura',area:'MAT',peso:2,dificuldade:'baixa',topicos:['Celsius','Fahrenheit','Kelvin','Conversões entre escalas']},
+  naturais:{nome:'Números Naturais',area:'MAT',peso:5,dificuldade:'media',topicos:['Leitura e escrita dos naturais','Quatro operações','Problemas práticos','MDC','MMC']},
+  decimais:{nome:'Números Decimais',area:'MAT',peso:4,dificuldade:'media',topicos:['Leitura e escrita dos decimais','Quatro operações com decimais','Problemas práticos']},
+  negativos:{nome:'Números Negativos e Positivos',area:'MAT',peso:3,dificuldade:'media',topicos:['Adição','Subtração','Problemas ligados à vida prática']},
+  fracoes:{nome:'Frações',area:'MAT',peso:8,dificuldade:'alta',topicos:['Representação por gráficos','Quatro operações','Fração própria e imprópria','Transformação decimal','Denominador comum','Problemas']},
+  unidades:{nome:'Transformação de Unidades',area:'MAT',peso:7,dificuldade:'alta',topicos:['Tempo','Comprimento','Superfície','Volume','Massa','Problemas práticos']},
+  geometria:{nome:'Geometria',area:'MAT',peso:9,dificuldade:'alta',topicos:['Polígonos','Triângulos, retângulo e quadrado','Área das figuras planas','Ângulos e formas geométricas']},
+  potenciacao:{nome:'Potenciação e Radiciação',area:'MAT',peso:5,dificuldade:'alta',topicos:['Potência com expoente inteiro','Raízes','Radical aritmético','Adição e subtração de radicais','Potenciação de radicais']},
+  equacoes:{nome:'Equações 1º e 2º Grau',area:'MAT',peso:5,dificuldade:'alta',topicos:['Resolver com uso de letras (incógnita)','Regra de três simples','Problemas práticos']},
+  porcentagem:{nome:'Porcentagem',area:'MAT',peso:4,dificuldade:'media',topicos:['Calcular porcentagem','Problemas ligados à vida prática']},
+};
+
+/* ── MATÉRIAS CAAQ ────────────────────────────────────────────────────────── */
+const MATERIAS_CAAQ={
+  leitura_interpretacao:{nome:'Leitura, Compreensão e Interpretação',area:'PT',peso:12,dificuldade:'alta',topicos:['Mecanismos de coesão e coerência','Língua falada e língua escrita','Discurso direto e indireto','Significação das palavras (sinônimos, antônimos, parônimos)','Significado de palavras, expressões, períodos e parágrafos']},
+  classe_palavras:{nome:'Classe de Palavras',area:'PT',peso:3,dificuldade:'media',topicos:['Reconhecimento','Valores e emprego','Estrutura das palavras','Elementos que formam as palavras']},
+  flexao_nominal:{nome:'Flexão Nominal',area:'PT',peso:3,dificuldade:'media',topicos:['Gênero, número e grau dos substantivos','Grau dos adjetivos','Flexão de artigos, numerais e pronomes']},
+  flexao_verbal:{nome:'Flexão Verbal',area:'PT',peso:5,dificuldade:'alta',topicos:['Modos e conjugações','Vozes verbais (ativa, passiva, reflexiva)','Tempos simples e compostos','Elementos mórficos das formas verbais']},
+  termos_periodo:{nome:'Termos da Oração e Período',area:'PT',peso:4,dificuldade:'alta',topicos:['Termos da oração','Classificação do período','Orações reduzidas e desenvolvidas']},
+  concordancia:{nome:'Concordância Nominal e Verbal',area:'PT',peso:6,dificuldade:'alta',topicos:['Sintaxe de concordância nominal','Sintaxe de concordância verbal']},
+  regencia:{nome:'Regência Nominal e Verbal',area:'PT',peso:4,dificuldade:'alta',topicos:['Sintaxe de regência nominal','Sintaxe de regência verbal']},
+  crase_colocacao:{nome:'Crase e Colocação Pronominal',area:'PT',peso:2,dificuldade:'alta',topicos:['Emprego da crase','Sintaxe de colocação dos pronomes']},
+  pontuacao:{nome:'Pontuação',area:'PT',peso:2,dificuldade:'media',topicos:['Emprego completo dos sinais de pontuação']},
+  figuras_linguagem:{nome:'Figuras de Linguagem e Estilística',area:'PT',peso:2,dificuldade:'media',topicos:['Paráfrase','Denotação e conotação','Figuras de linguagem','Acentuação gráfica']},
+  aritmetica:{nome:'Aritmética',area:'MAT',peso:12,dificuldade:'media',topicos:['Operações fundamentais','Notação científica','Divisibilidade','MMC e MDC','Frações e decimais','Razão e proporção','Sistema de unidades de medida','Regra de três simples e composta','Médias (aritmética, ponderada e harmônica)','Porcentagem (aumentos, descontos, sucessivos)','Juros simples e compostos']},
+  algebra:{nome:'Álgebra',area:'MAT',peso:12,dificuldade:'alta',topicos:['Produtos notáveis e fatoração','Equações e problemas do 2º grau','Equações algébricas','Equações exponenciais','Equações logarítmicas e modulares','Sistemas de equações','Vetores e operações com vetores']},
+  funcoes:{nome:'Funções',area:'MAT',peso:9,dificuldade:'alta',topicos:['Função afim','Função quadrática','Função exponencial','Função logarítmica','Função trigonométrica','Interpretação de gráficos']},
+  trigonometria:{nome:'Trigonometria',area:'MAT',peso:10,dificuldade:'alta',topicos:['Círculo trigonométrico','Seno, cosseno e tangente','Lei dos Senos','Lei dos Cossenos','Relação Fundamental da Trigonometria']},
+  geometria:{nome:'Geometria',area:'MAT',peso:8,dificuldade:'alta',topicos:['Polígonos e poliedros','Ângulos','Triângulos e quadriláteros','Circunferência, círculo e elipse','Volumes, áreas e perímetros','Prismas, pirâmides, cilindro, cone e esfera']},
+  logica:{nome:'Lógica',area:'MAT',peso:4,dificuldade:'alta',topicos:['Proposições simples e compostas','Operadores lógicos','Tabela Verdade','Tautologia, contradição e contingência','Negação e equivalências','Lei de Morgan','Lógica da argumentação','Diagramas de Venn','Quantificadores']},
+};
+
+/* ── CRONOGRAMA CFAQ COMPONENT ────────────────────────────────────────────── */
+function CronogramaCFAQ(){
+  return <CronogramaUI
+    MATERIAS={MATERIAS_CFAQ}
+    badge="CFAQ-MOC/MOM · CAAQ-CTS"
+    subtitle="Moço de Convés e Máquinas · Enfermeiro · Aux. de Saúde · Cozinheiro · Taifeiro"
+    nomeCert="CFAQ-MOC/MOM | CAAQ-CTS"
+    nomeArq="cronograma-cfaq-caaq-cts.txt"
+    dicas={[
+      ['✅','Sábados = Simulado','Prova completa nas condições reais do concurso'],
+      ['📚','Teoria + Prática','40% teoria, 50% exercícios, 10% revisão de erros'],
+      ['⚡','Prioridade: Interpretação (12%) e Geometria (9%)','São os maiores pesos do edital'],
+      ['🔄','Revise Sempre','Último bloco do dia para fixar os erros'],
+    ]}
+  />;
+}
+
+/* ── CRONOGRAMA CAAQ COMPONENT ────────────────────────────────────────────── */
+function CronogramaCAAQ(){
+  return <CronogramaUI
+    MATERIAS={MATERIAS_CAAQ}
+    badge="CAAQ-ELT · CAAQ-CDM"
+    subtitle="Eletricista de Convés e Máquinas · Condutor de Máquinas"
+    nomeCert="CAAQ-ELT | CAAQ-CDM"
+    nomeArq="cronograma-caaq-elt-cdm.txt"
+    dicas={[
+      ['✅','Sábados = Simulado','Prova completa nas condições reais do concurso'],
+      ['📚','Teoria + Prática','40% teoria, 50% exercícios, 10% revisão de erros'],
+      ['⚡','Prioridade: Aritmética, Álgebra e Trigonometria','São os maiores pesos do CAAQ-ELT/CDM'],
+      ['🔄','Revise Sempre','Último bloco do dia para fixar os erros do dia'],
+    ]}
+  />;
+}
+
+/* ── CERTIFICATIONS DATA ──────────────────────────────────────────────────── */
+const CERTS=[
+  {id:'cfaq',sigla:'CFAQ / CAAQ-CTS',titulo:'Moço de Convés e Máquinas',subtitulo:'Enfermeiro · Aux. de Saúde · Cozinheiro · Taifeiro',materias:['Interpretação de Texto','Gramática','Concordância','Frações','Geometria','Porcentagem'],color:'#3b82f6',gradiente:'linear-gradient(135deg,#1d4ed8 0%,#0891b2 100%)',icon:<Ship size={32} color="#7dd3fc"/>,badge:'MOC/MOM · CTS',descricao:'Português + Matemática básica conforme edital oficial.'},
+  {id:'caaq',sigla:'CAAQ-ELT / CAAQ-CDM',titulo:'Eletricista e Condutor de Máquinas',subtitulo:'Conteúdo avançado com Álgebra, Funções, Trigonometria e Lógica',materias:['Leitura e Interpretação','Sintaxe Completa','Álgebra','Trigonometria','Geometria Espacial','Lógica'],color:'#8b5cf6',gradiente:'linear-gradient(135deg,#1e3a8a 0%,#7c3aed 100%)',icon:<Zap size={32} color="#c4b5fd"/>,badge:'ELT · CDM',descricao:'Português completo + Matemática avançada conforme edital oficial.'},
+];
+
+/* ── SELECTION SCREEN ─────────────────────────────────────────────────────── */
+function SelectionScreen({onSelect}){
+  const[hovered,setHovered]=useState(null);
+  return(
+    <div style={{minHeight:'100vh',background:'linear-gradient(180deg,#030d1e 0%,#071629 40%,#0a1e3a 100%)'}}>
+      <style>{OCEAN_CSS}</style>
+      <div style={{position:'relative',background:'linear-gradient(180deg,#010507 0%,#01080e 12%,#010c16 26%,#02111f 42%,#04182e 60%,#061e3a 78%,#082448 100%)',paddingBottom:88,overflow:'hidden',minHeight:320}}>
+        {/* Stars */}
+        {STARS.map((s,i)=>(
+          <div key={i} style={{position:'absolute',left:`${s.x}%`,top:`${s.y}%`,width:s.s*2.8,height:s.s*2.8,borderRadius:'50%',background:'#fff',animation:`starTwinkle ${s.d}s ease-in-out infinite`,animationDelay:`${(i*.37)%3.2}s`,pointerEvents:'none',zIndex:1}}/>
+        ))}
+        {/* Moon */}
+        <div style={{position:'absolute',top:'11%',left:'30%',width:26,height:26,borderRadius:'50%',background:'radial-gradient(circle at 38% 38%,rgba(245,250,255,.95),rgba(210,228,255,.75) 50%,rgba(170,205,255,.06))',boxShadow:'0 0 28px 10px rgba(200,220,255,.07),0 0 55px 22px rgba(180,210,255,.03)',animation:'moonGlow 5.5s ease-in-out infinite',zIndex:2,pointerEvents:'none'}}/>
+        <div style={{position:'absolute',top:'11%',left:'calc(30% + 13px)',width:2,bottom:0,background:'linear-gradient(180deg,rgba(215,232,255,.1) 0%,rgba(185,212,255,.04) 50%,transparent 100%)',filter:'blur(6px)',zIndex:2,pointerEvents:'none'}}/>
+        {/* Horizon */}
+        <div style={{position:'absolute',top:'40%',left:0,right:0,height:'1px',background:'linear-gradient(90deg,transparent 0%,rgba(100,155,215,.12) 15%,rgba(155,198,248,.2) 50%,rgba(100,155,215,.12) 85%,transparent 100%)',zIndex:2,pointerEvents:'none'}}/>
+        <div style={{position:'relative',zIndex:10,textAlign:'center',padding:'48px 20px 28px'}}>
+          <div style={{marginBottom:18,display:'flex',justifyContent:'center'}}>
+            <div style={{padding:'12px',borderRadius:'50%',background:'rgba(5,20,42,.65)',backdropFilter:'blur(10px)',border:'1px solid rgba(130,175,225,.18)',lineHeight:0}}>
+              <CompassRose/>
+            </div>
+          </div>
+          <div style={{display:'inline-block',background:'rgba(255,255,255,.03)',backdropFilter:'blur(6px)',border:'1px solid rgba(130,175,225,.16)',borderRadius:3,padding:'4px 14px',color:'rgba(155,195,238,.88)',fontSize:10,fontWeight:600,letterSpacing:'3px',textTransform:'uppercase',marginBottom:14}}>Rota Marítima Segura</div>
+          <h1 style={{fontSize:'clamp(26px,5vw,44px)',fontWeight:700,color:'rgba(225,238,255,.95)',marginBottom:10,letterSpacing:'-.3px',lineHeight:1.2}}>Cronograma de Estudos</h1>
+          <p style={{color:'rgba(195,220,255,.92)',fontSize:16,maxWidth:520,margin:'0 auto',lineHeight:1.65}}>Selecione seu processo seletivo e gere um plano personalizado</p>
+        </div>
+        <OceanWaves/>
+      </div>
+
+      <div style={{maxWidth:900,margin:'0 auto',padding:'48px 20px 80px'}}>
+        <p style={{color:'#64748b',textAlign:'center',fontSize:14,letterSpacing:'1.5px',textTransform:'uppercase',marginBottom:36}}>Escolha seu processo seletivo</p>
+        <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(300px,1fr))',gap:24}}>
+          {CERTS.map(cert=>(
+            <button key={cert.id} onClick={()=>onSelect(cert.id)} onMouseEnter={()=>setHovered(cert.id)} onMouseLeave={()=>setHovered(null)}
+              style={{background:hovered===cert.id?'rgba(255,255,255,.1)':'rgba(255,255,255,.05)',backdropFilter:'blur(16px)',border:`1px solid ${hovered===cert.id?cert.color+'80':'rgba(255,255,255,.1)'}`,borderRadius:20,padding:'32px 28px',cursor:'pointer',textAlign:'left',transition:'all .3s ease',transform:hovered===cert.id?'translateY(-6px)':'translateY(0)',boxShadow:hovered===cert.id?`0 20px 40px ${cert.color}30`:'0 4px 16px rgba(0,0,0,.3)',animation:'fadeIn .5s ease both'}}>
+              <div style={{display:'inline-block',background:`${cert.color}22`,border:`1px solid ${cert.color}44`,borderRadius:20,padding:'4px 14px',color:cert.color,fontSize:11,fontWeight:700,letterSpacing:'1.5px',textTransform:'uppercase',marginBottom:20}}>{cert.badge}</div>
+              <div style={{display:'flex',alignItems:'center',gap:14,marginBottom:16}}>
+                <div style={{width:56,height:56,borderRadius:14,background:`${cert.color}20`,border:`1px solid ${cert.color}40`,display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0}}>{cert.icon}</div>
+                <h2 style={{color:'white',fontSize:18,fontWeight:700,margin:0,lineHeight:1.3}}>{cert.titulo}</h2>
+              </div>
+              <p style={{color:'#94a3b8',fontSize:13,marginBottom:20,lineHeight:1.5}}>{cert.subtitulo}</p>
+              <div style={{display:'flex',flexWrap:'wrap',gap:8,marginBottom:24}}>
+                {cert.materias.map(m=><span key={m} style={{background:`${cert.color}18`,color:cert.color==='#3b82f6'?'#93c5fd':'#c4b5fd',border:`1px solid ${cert.color}30`,borderRadius:8,padding:'3px 10px',fontSize:11,fontWeight:600}}>{m}</span>)}
+              </div>
+              <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',paddingTop:20,borderTop:'1px solid rgba(255,255,255,.08)'}}>
+                <span style={{color:'#64748b',fontSize:13}}>{cert.descricao}</span>
+                <div style={{background:cert.gradiente,borderRadius:10,padding:'8px 16px',color:'white',fontSize:13,fontWeight:700,whiteSpace:'nowrap',flexShrink:0,boxShadow:`0 4px 12px ${cert.color}40`}}>Gerar →</div>
+              </div>
+            </button>
+          ))}
+        </div>
+        <div style={{textAlign:'center',marginTop:60,color:'#334155'}}>
+          <div style={{display:'flex',alignItems:'center',justifyContent:'center',gap:8,marginBottom:8}}>
+            <Award size={16} color="#475569"/><span style={{fontSize:13}}>Conteúdo programático 100% fiel ao edital oficial da Marinha do Brasil</span>
+          </div>
+          <p style={{fontSize:12}}>CFAQ-MOC/MOM · CAAQ-CTS · CAAQ-ELT · CAAQ-CDM</p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ── APP ROOT ─────────────────────────────────────────────────────────────── */
+function App(){
+  const[selected,setSelected]=useState(null);
+  const backBtn=(
+    <button onClick={()=>setSelected(null)} style={{position:'fixed',top:16,left:16,zIndex:100,display:'flex',alignItems:'center',gap:8,background:'rgba(255,255,255,.1)',backdropFilter:'blur(10px)',border:'1px solid rgba(255,255,255,.2)',borderRadius:10,color:'white',fontSize:14,fontWeight:600,padding:'8px 16px',cursor:'pointer'}}>
+      <ChevronLeft size={16}/> Voltar
+    </button>
+  );
+  if(selected==='cfaq')return <div>{backBtn}<CronogramaCFAQ/></div>;
+  if(selected==='caaq')return <div>{backBtn}<CronogramaCAAQ/></div>;
+  return <SelectionScreen onSelect={setSelected}/>;
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
+</html>
